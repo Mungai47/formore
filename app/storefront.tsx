@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { categories, products, type Category, type Product } from "./storefront-data";
-import brandIcon from "../images/Icon.png";
+import brandLogo from "../images/Logo.png";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -314,8 +314,7 @@ export default function Storefront({ category }: { category?: Category }) {
       <header className="site-header">
         <div className="header-main">
           <Link className="brand" href="/" aria-label="Foremore tech home">
-            <Image src={brandIcon} alt="" width={42} height={42} priority />
-            <span><b>foremore</b><small>TECH</small></span>
+            <Image src={brandLogo} alt="" width={181} height={46} priority />
           </Link>
           <form className="search-bar" role="search" onSubmit={(event) => { event.preventDefault(); focusProducts(); }}>
             <InputGroup className="header-search-group">
@@ -394,7 +393,7 @@ export default function Storefront({ category }: { category?: Category }) {
 
       <footer className="site-footer">
         <div className="footer-main">
-          <div className="footer-brand"><Link className="brand" href="/"><Image src={brandIcon} alt="" width={40} height={40} /><span><b>foremore</b><small>TECH</small></span></Link><p>Good tech for the everyday.<br />Thoughtfully picked, always.</p></div>
+          <div className="footer-brand"><Link className="brand" href="/" aria-label="Foremore Tech home"><Image src={brandLogo} alt="" width={181} height={46} /></Link><p>Good tech for the everyday.<br />Thoughtfully picked, always.</p></div>
           <div className="footer-links"><div><b>Find your thing</b>{categories.map((item) => <Link key={item.slug} href={`/category/${item.slug}`}>{item.name}</Link>)}</div><div><b>Here to help</b><Button type="button" variant="link" onClick={() => setPanel("tracking")}>Track an order</Button><Button type="button" variant="link" onClick={() => setPanel("account")}>Your account</Button><Button type="button" variant="link" onClick={() => setPanel("account")}>Contact us</Button></div><div><b>A note from us</b><p>Thoughtful tech, good people, and a little more joy in your everyday.</p></div></div>
         </div>
         <div className="footer-bottom"><span>© 2025 Foremore Tech. Made for everyday.</span><span>Thoughtful tech, always. <b>✳</b></span></div>
