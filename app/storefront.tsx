@@ -7,11 +7,13 @@ import type { FormEvent, ReactNode } from "react";
 import { categories, products, type Category, type Product } from "./storefront-data";
 import brandLogo from "../images/Logo.png";
 import { toast } from "sonner";
+import { Pause, Play } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious, type CarouselApi } from "@/components/ui/carousel";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
@@ -25,6 +27,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 
 type Panel = "cart" | "checkout" | "account" | "tracking" | null;
 type SortOrder = "featured" | "price-low" | "price-high" | "rating";
+const carouselOptions = { loop: true, align: "start" as const };
 
 function Icon({
   name,
@@ -236,6 +239,124 @@ function Drawer({
   );
 }
 
+function ProductCarousel({
+  items,
+  layout,
+  label,
+}: {
+  items: Product[];
+  layout: "home" | "category";
+  label: string;
+}) {
+  const [api, setApi] = useState<CarouselApi>();
+  const [currentSlide, setCurrentSlide] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const updatePreference = () => setPrefersReducedMotion(mediaQuery.matches);
+    updatePreference();
+    mediaQuery.addEventListener("change", updatePreference);
+    return () => mediaQuery.removeEventListener("change", updatePreference);
+  }, []);
+
+  useEffect(() => {
+    if (!api) return;
+    const updateSlide = () => setCurrentSlide(api.selectedScrollSnap());
+    updateSlide();
+    api.on("select", updateSlide);
+    api.on("reInit", updateSlide);
+    return () => {
+      api.off("select", updateSlide);
+      api.off("reInit", updateSlide);
+    };
+  }, [api]);
+
+  useEffect(() => {
+    if (!api || items.length < 2 || paused || hovered || focused || prefersReducedMotion) return;
+    const timer = window.setInterval(() => api.scrollNext(), 5000);
+    return () => window.clearInterval(timer);
+  }, [api, items.length, paused, hovered, focused, prefersReducedMotion]);
+
+  if (items.length === 0) return null;
+
+  return (
+    <Carousel
+      aria-label={label}
+      aria-live="off"
+      className={`product-carousel product-carousel-${layout}`}
+      opts={carouselOptions}
+      setApi={setApi}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocusCapture={() => setFocused(true)}
+      onBlurCapture={() => setFocused(false)}
+    >
+      <CarouselContent>
+        {items.map((product, index) => (
+          <CarouselItem
+            key={product.id}
+            className="product-carousel-item"
+            aria-label={`Slide ${index + 1} of ${items.length}: ${product.name}`}
+          >
+            <div className="product-carousel-slide">
+              <div
+                className="product-carousel-image"
+                role="img"
+                aria-label={product.name}
+                style={{
+                  backgroundImage: `url(https://images.unsplash.com/${product.image}?auto=format&fit=crop&w=1400&q=85)`,
+                  backgroundPosition: product.imagePosition ?? "center",
+                }}
+              />
+              <div className="product-carousel-shade" />
+              <Badge variant="secondary" className="product-carousel-badge">{product.category}</Badge>
+              <div className="product-carousel-details">
+                <span>{layout === "home" ? "Featured pick" : `${product.category} highlight`}</span>
+                <strong>{product.name}</strong>
+                <b>{formatPrice(product.price)}</b>
+              </div>
+            </div>
+          </CarouselItem>
+        ))}
+      </CarouselContent>
+      <CarouselPrevious className="product-carousel-control" aria-label="Previous product" />
+      <CarouselNext className="product-carousel-control" aria-label="Next product" />
+      <div className="product-carousel-indicators" role="group" aria-label="Choose a product slide">
+        {items.map((product, index) => (
+          <Button
+            key={product.id}
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            className={`product-carousel-indicator ${currentSlide === index ? "is-current" : ""}`}
+            aria-label={`Show ${product.name}`}
+            aria-pressed={currentSlide === index}
+            onClick={() => api?.scrollTo(index)}
+          >
+            <span />
+          </Button>
+        ))}
+      </div>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        className="product-carousel-autoplay"
+        aria-label={prefersReducedMotion ? "Automatic slide rotation disabled by motion preference" : paused ? "Resume automatic slide rotation" : "Pause automatic slide rotation"}
+        aria-pressed={paused}
+        disabled={prefersReducedMotion}
+        onClick={() => setPaused((value) => !value)}
+      >
+        {paused || prefersReducedMotion ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
+      </Button>
+    </Carousel>
+  );
+}
+
 export default function Storefront({ category }: { category?: Category }) {
   const [query, setQuery] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -257,6 +378,10 @@ export default function Storefront({ category }: { category?: Category }) {
   }, [panel, selectedProduct, showCompare]);
 
   const brandOptions = useMemo(() => Array.from(new Set(products.filter((item) => !category || item.category === category).map((item) => item.brand))).sort(), [category]);
+  const heroProducts = useMemo(
+    () => category ? products.filter((item) => item.category === category) : products.filter((item) => item.featured).slice(0, 6),
+    [category],
+  );
   const visibleProducts = useMemo(() => {
     const filtered = products.filter((item) => {
       const matchesCategory = !category || item.category === category;
@@ -344,15 +469,30 @@ export default function Storefront({ category }: { category?: Category }) {
             <span className="eyebrow"><span className="eyebrow-dot" /> Your next favourite thing</span>
             <h1>Better tech.<br /><em>Better every day.</em></h1>
             <p>Thoughtful picks for the way you work, play, and make things happen. Good advice, great gear, no guesswork.</p>
-            <Button type="button" className="button button-primary" onClick={focusProducts}>Find your next upgrade <Icon name="arrow" size={18} /></Button>
+            <Button type="button" variant="default" size="lg" className="button button-primary hero-cta" onClick={focusProducts}>
+              <span>Find your next upgrade</span>
+              <span className="hero-cta-icon"><Icon name="arrow" size={17} /></span>
+            </Button>
             <div className="hero-trust"><span><Icon name="check" size={15} /> Carefully chosen</span><span><Icon name="check" size={15} /> Here when you need us</span></div>
           </div>
           <div className="hero-visual">
-            <div className="hero-image" role="img" aria-label="Modern laptop on a warm, minimal workspace" />
+            <ProductCarousel items={heroProducts} layout="home" label="Featured products" />
             <div className="hero-sticker"><span>THE WORK<br />ANYWHERE<br />EDIT</span><b>✳</b></div>
-            <div className="hero-caption"><span className="caption-dot" /> Made for your kind of day <span>01 / 03</span></div>
           </div>
           <div className="hero-counter"><b>01</b><span>—</span><span>Fresh finds for your setup</span></div>
+        </section>}
+
+        {category && categoryDetails && <section className="category-hero">
+          <ProductCarousel items={heroProducts} layout="category" label={`${category} products`} />
+          <div className="category-hero-copy">
+            <Badge variant="secondary" className="category-hero-badge">{category} collection</Badge>
+            <h1>Find your next favourite.</h1>
+            <p>{categoryDetails.note}. Thoughtfully selected {category.toLowerCase()} gear for your everyday.</p>
+            <Button type="button" variant="default" size="lg" className="button button-primary hero-cta category-hero-cta" onClick={focusProducts}>
+              <span>Shop {category}</span>
+              <span className="hero-cta-icon"><Icon name="arrow" size={17} /></span>
+            </Button>
+          </div>
         </section>}
 
         {!category && <section className="category-section">
