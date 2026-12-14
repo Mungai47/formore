@@ -4,6 +4,7 @@ import "./globals.css";
 import { cn } from "@/lib/utils";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { ThemeProvider } from "@/components/theme-provider";
 
 const openSans = localFont({
   src: "./fonts/open-sans-latin.woff2",
@@ -22,12 +23,14 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={cn("font-sans", openSans.variable)} data-scroll-behavior="smooth">
+    <html lang="en" className={cn("font-sans", openSans.variable)} data-scroll-behavior="smooth" suppressHydrationWarning>
       <body>
-        <TooltipProvider>
-          <Toaster theme="light" />
-          {children}
-        </TooltipProvider>
+        <ThemeProvider>
+          <TooltipProvider>
+            <Toaster />
+            {children}
+          </TooltipProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

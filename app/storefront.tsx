@@ -24,10 +24,24 @@ import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Slider } from "@/components/ui/slider";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 type Panel = "cart" | "checkout" | "account" | "tracking" | null;
 type SortOrder = "featured" | "price-low" | "price-high" | "rating";
 const carouselOptions = { loop: true, align: "start" as const };
+const brandCarouselOptions = { loop: true, align: "start" as const, slidesToScroll: 1 };
+const laptopShowcaseProducts = products.filter((product) => product.category === "Laptops").slice(0, 4);
+const featuredBrands = [
+  { name: "Apple", slug: "apple" },
+  { name: "Dell", slug: "dell" },
+  { name: "HP", slug: "hp" },
+  { name: "Lenovo", slug: "lenovo" },
+  { name: "NVIDIA", slug: "nvidia" },
+  { name: "Samsung", slug: "samsung" },
+  { name: "Intel", slug: "intel" },
+  { name: "AMD", slug: "amd" },
+  { name: "ASUS", slug: "asus" },
+] as const;
 
 function Icon({
   name,
@@ -357,6 +371,77 @@ function ProductCarousel({
   );
 }
 
+function FeaturedBrands() {
+  const [api, setApi] = useState<CarouselApi>();
+  const [paused, setPaused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const updatePreference = () => setPrefersReducedMotion(mediaQuery.matches);
+    updatePreference();
+    mediaQuery.addEventListener("change", updatePreference);
+    return () => mediaQuery.removeEventListener("change", updatePreference);
+  }, []);
+
+  useEffect(() => {
+    if (!api || paused || hovered || focused || prefersReducedMotion) return;
+    const timer = window.setInterval(() => api.scrollNext(), 3000);
+    return () => window.clearInterval(timer);
+  }, [api, focused, hovered, paused, prefersReducedMotion]);
+
+  return (
+    <section className="featured-brands" aria-labelledby="featured-brands-title">
+      <Carousel
+        aria-label="Featured brand logos"
+        aria-live="off"
+        className="featured-brands-carousel"
+        opts={brandCarouselOptions}
+        setApi={setApi}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        onFocusCapture={() => setFocused(true)}
+        onBlurCapture={() => setFocused(false)}
+      >
+        <div className="featured-brands-header">
+          <div>
+            <span className="eyebrow">Good tech, trusted names</span>
+            <h2 className="featured-brands-title" id="featured-brands-title">Featured Brands</h2>
+          </div>
+          <div className="featured-brands-controls">
+            <CarouselPrevious className="featured-brands-arrow" aria-label="Previous brands" />
+            <CarouselNext className="featured-brands-arrow" aria-label="Next brands" />
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              className="featured-brands-pause"
+              aria-label={prefersReducedMotion ? "Automatic brand rotation disabled by motion preference" : paused ? "Resume automatic brand rotation" : "Pause automatic brand rotation"}
+              aria-pressed={paused}
+              disabled={prefersReducedMotion}
+              onClick={() => setPaused((value) => !value)}
+            >
+              {paused || prefersReducedMotion ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
+            </Button>
+          </div>
+        </div>
+        <CarouselContent className="featured-brands-track">
+          {featuredBrands.map((brand) => (
+            <CarouselItem key={brand.slug} className="featured-brand-slide" aria-label={`${brand.name} logo`}>
+              <div className="featured-brand-card">
+                <Image src={`/images/brands/${brand.slug}.svg`} alt="" width={100} height={48} className="featured-brand-logo" />
+                <span className="featured-brand-name">{brand.name}</span>
+              </div>
+            </CarouselItem>
+          ))}
+        </CarouselContent>
+      </Carousel>
+    </section>
+  );
+}
+
 export default function Storefront({ category }: { category?: Category }) {
   const [query, setQuery] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -449,6 +534,7 @@ export default function Storefront({ category }: { category?: Category }) {
             </InputGroup>
           </form>
           <div className="header-actions">
+            <ThemeToggle />
             <Button type="button" variant="ghost" className="header-action" onClick={() => setPanel("account")}><Icon name="user" /><span>Account</span></Button>
             <Button type="button" variant="ghost" className="header-action" onClick={() => setPanel("tracking")}><Icon name="truck" /><span>Track order</span></Button>
             <Button type="button" variant="ghost" className="header-action bag-action" onClick={() => setPanel("cart")}><span className="bag-icon"><Icon name="bag" /><i>{cartCount}</i></span><span>Bag</span></Button>
@@ -463,8 +549,8 @@ export default function Storefront({ category }: { category?: Category }) {
         </nav>
       </header>
 
-      <main>
-        {!category && <section className="hero">
+      <main className={category ? undefined : "home-main"}>
+        {!category && <section className="hero hero-fullbleed">
           <div className="hero-copy">
             <span className="eyebrow"><span className="eyebrow-dot" /> Your next favourite thing</span>
             <h1>Better tech.<br /><em>Better every day.</em></h1>
@@ -475,10 +561,8 @@ export default function Storefront({ category }: { category?: Category }) {
             </Button>
             <div className="hero-trust"><span><Icon name="check" size={15} /> Carefully chosen</span><span><Icon name="check" size={15} /> Here when you need us</span></div>
           </div>
-          <div className="hero-visual">
-            <ProductCarousel items={heroProducts} layout="home" label="Featured products" />
-            <div className="hero-sticker"><span>THE WORK<br />ANYWHERE<br />EDIT</span><b>✳</b></div>
-          </div>
+          <ProductCarousel items={heroProducts} layout="home" label="Featured products" />
+          <div className="hero-sticker"><span>THE WORK<br />ANYWHERE<br />EDIT</span><b>✳</b></div>
           <div className="hero-counter"><b>01</b><span>—</span><span>Fresh finds for your setup</span></div>
         </section>}
 
@@ -492,6 +576,20 @@ export default function Storefront({ category }: { category?: Category }) {
               <span>Shop {category}</span>
               <span className="hero-cta-icon"><Icon name="arrow" size={17} /></span>
             </Button>
+          </div>
+        </section>}
+
+        {!category && <section className="laptop-showcase" aria-labelledby="laptop-showcase-title">
+          <div className="section-heading laptop-showcase-heading">
+            <div>
+              <span className="eyebrow">Ready for every kind of day</span>
+              <h2 id="laptop-showcase-title">Laptops for work and play</h2>
+              <p>Meet your next everyday essential, from focused workdays to after-hours gaming.</p>
+            </div>
+            <Link href="/category/laptops" className="underlined-link">Shop all laptops <Icon name="arrow" size={16} /></Link>
+          </div>
+          <div className="product-grid laptop-showcase-grid">
+            {laptopShowcaseProducts.map((product) => <ProductCard key={product.id} product={product} onAdd={addToCart} onQuickView={setSelectedProduct} compared={compared.includes(product.id)} onCompare={toggleCompare} saved={saved.includes(product.id)} onSave={(id) => setSaved((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id])} />)}
           </div>
         </section>}
 
@@ -523,6 +621,8 @@ export default function Storefront({ category }: { category?: Category }) {
         </section>
 
         {!category && <section className="recommendation-banner"><div className="recommendation-copy"><span className="eyebrow">Not sure where to start?</span><h2>Good advice.<br /><em>Zero pressure.</em></h2><p>Tell us what you need and we’ll help you find the right fit. No jargon, just genuinely helpful humans.</p><Button type="button" variant="outline" className="button button-outline" onClick={() => setPanel("account")}>Talk to our team <Icon name="arrow" size={17} /></Button></div><div className="recommendation-image" role="img" aria-label="A welcoming workspace with helpful technology" /><div className="recommendation-note">A LITTLE HELP<br />GOES A LONG WAY</div></section>}
+
+        <FeaturedBrands />
 
         <section className="service-row">
           <div><span className="service-icon"><Icon name="truck" size={20} /></span><span><b>Delivery, made easy</b><small>Free delivery over KSh 10,000</small></span></div>
