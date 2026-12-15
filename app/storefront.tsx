@@ -30,7 +30,14 @@ type Panel = "cart" | "checkout" | "account" | "tracking" | null;
 type SortOrder = "featured" | "price-low" | "price-high" | "rating";
 const carouselOptions = { loop: true, align: "start" as const };
 const brandCarouselOptions = { loop: true, align: "start" as const, slidesToScroll: 1 };
-const laptopShowcaseProducts = products.filter((product) => product.category === "Laptops").slice(0, 4);
+const homeShowcases = [
+  { category: "Phones", eyebrow: "Made to keep you connected", title: "Phones for every day", description: "Find the right fit for calls, photos, work, and everything in between.", slug: "phones" },
+  { category: "Laptops", eyebrow: "Ready for every kind of day", title: "Laptops for work and play", description: "Meet your next everyday essential, from focused workdays to after-hours gaming.", slug: "laptops" },
+  { category: "Accessories", eyebrow: "The finishing touches", title: "Accessories that make it yours", description: "Small upgrades, clever essentials, and everything that completes your setup.", slug: "accessories" },
+].map((showcase) => ({
+  ...showcase,
+  products: products.filter((product) => product.category === showcase.category).slice(0, 8),
+}));
 const svgBrandLogoSlugs = new Set([
   "amd", "apple", "asus", "bose", "dell", "google", "hp", "intel", "jbl", "kyocera",
   "lenovo", "logitech", "nvidia", "oneplus", "oppo", "samsung", "sandisk", "sony",
@@ -491,7 +498,9 @@ export default function Storefront({ category, brand }: { category?: Category; b
       const matchesBrand = brandFilter === "All brands" || item.brand === brandFilter;
       return matchesCategory && matchesPageBrand && matchesSearch && matchesBrand && item.price <= priceLimit && (category || brand || query || brandFilter !== "All brands" || priceLimit !== 300000 ? true : item.featured);
     });
-    return filtered.sort((a, b) => sortOrder === "price-low" ? a.price - b.price : sortOrder === "price-high" ? b.price - a.price : sortOrder === "rating" ? b.rating - a.rating : Number(b.featured) - Number(a.featured));
+    const sorted = filtered.sort((a, b) => sortOrder === "price-low" ? a.price - b.price : sortOrder === "price-high" ? b.price - a.price : sortOrder === "rating" ? b.rating - a.rating : Number(b.featured) - Number(a.featured));
+    const defaultHomeListing = !category && !brand && !query.trim() && brandFilter === "All brands" && priceLimit === 300000;
+    return defaultHomeListing ? sorted.slice(0, 4) : sorted;
   }, [brand, brandFilter, category, priceLimit, query, sortOrder]);
 
   const addToCart = (product: Product) => {
@@ -620,19 +629,21 @@ export default function Storefront({ category, brand }: { category?: Category; b
           </div>
         </section>}
 
-        {!category && !brand && <section className="laptop-showcase" aria-labelledby="laptop-showcase-title">
-          <div className="section-heading laptop-showcase-heading">
-            <div>
-              <span className="eyebrow">Ready for every kind of day</span>
-              <h2 id="laptop-showcase-title">Laptops for work and play</h2>
-              <p>Meet your next everyday essential, from focused workdays to after-hours gaming.</p>
+        {!category && !brand && homeShowcases.map((showcase) => (
+          <section className="category-showcase" key={showcase.category} aria-labelledby={`${showcase.slug}-showcase-title`}>
+            <div className="section-heading category-showcase-heading">
+              <div>
+                <span className="eyebrow">{showcase.eyebrow}</span>
+                <h2 id={`${showcase.slug}-showcase-title`}>{showcase.title}</h2>
+                <p>{showcase.description}</p>
+              </div>
+              <Link href={`/category/${showcase.slug}`} className="underlined-link">Shop all {showcase.category.toLowerCase()} <Icon name="arrow" size={16} /></Link>
             </div>
-            <Link href="/category/laptops" className="underlined-link">Shop all laptops <Icon name="arrow" size={16} /></Link>
-          </div>
-          <div className="product-grid laptop-showcase-grid">
-            {laptopShowcaseProducts.map((product) => <ProductCard key={product.id} product={product} onAdd={addToCart} onQuickView={setSelectedProduct} compared={compared.includes(product.id)} onCompare={toggleCompare} saved={saved.includes(product.id)} onSave={(id) => setSaved((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id])} />)}
-          </div>
-        </section>}
+            <div className="product-grid category-showcase-grid">
+              {showcase.products.map((product) => <ProductCard key={product.id} product={product} onAdd={addToCart} onQuickView={setSelectedProduct} compared={compared.includes(product.id)} onCompare={toggleCompare} saved={saved.includes(product.id)} onSave={(id) => setSaved((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id])} />)}
+            </div>
+          </section>
+        ))}
 
         {!category && !brand && <section className="category-section">
           <div className="section-heading"><div><span className="eyebrow">A good place to start</span><h2>Shop by category</h2></div><Link href="/category/desktop" className="underlined-link">Explore everything <Icon name="arrow" size={16} /></Link></div>
