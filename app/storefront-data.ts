@@ -30,7 +30,121 @@ export const categories: { name: Category; slug: string; icon: string; note: str
   { name: "Accessories", slug: "accessories", icon: "⌘", note: "The finishing touches" },
 ];
 
-export const products: Product[] = [
+export const featuredBrands = [
+  "Samsung",
+  "Apple",
+  "Oppo",
+  "Infinix",
+  "Tecno",
+  "OnePlus",
+  "Xiaomi",
+  "Google",
+  "Nothing",
+  "Toshiba",
+  "ASUS",
+  "Lenovo",
+  "Kyocera",
+  "Brother",
+  "Epson",
+  "Canon",
+  "Vivo",
+  "POCO",
+  "Anker",
+  "Oraimo",
+  "Beats by Dre",
+  "Bose",
+  "Soundcore",
+  "Harman Kardon",
+  "Havit",
+  "Sony",
+  "TCL",
+  "Hisense",
+  "JBL",
+  "Logitech",
+  "Kingston",
+  "Sandisk",
+  "Dell",
+  "HP",
+  "NVIDIA",
+  "Intel",
+  "AMD",
+] as const;
+
+export const brandSlug = (brand: string) =>
+  brand
+    .toLowerCase()
+    .replace(/&/g, "and")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+const brandCatalogSeeds: Record<(typeof featuredBrands)[number], { category: Category; names: [string, string, string] }> = {
+  Samsung: { category: "Phones", names: ["Galaxy S25", "Galaxy A56", "Galaxy Buds3"] },
+  Apple: { category: "Phones", names: ["iPhone 16", "Apple Watch Series 10", "AirPods 4"] },
+  Oppo: { category: "Phones", names: ["Reno13 5G", "Find X8", "Enco Buds3"] },
+  Infinix: { category: "Phones", names: ["Note 50 Pro", "Hot 50", "XWatch 3"] },
+  Tecno: { category: "Phones", names: ["Camon 40 Premier", "Spark 30 Pro", "Megabook T1"] },
+  OnePlus: { category: "Phones", names: ["13", "13R", "Nord 5"] },
+  Xiaomi: { category: "Phones", names: ["14T", "Redmi Note 14", "Xiaomi Pad 7"] },
+  Google: { category: "Phones", names: ["Pixel 9", "Pixel 9 Pro", "Pixel Buds Pro 2"] },
+  Nothing: { category: "Phones", names: ["Phone (3)", "Phone (3a)", "Ear (a)"] },
+  Toshiba: { category: "TVs", names: ["55-inch 4K Smart TV", "43-inch Full HD TV", "32-inch LED TV"] },
+  ASUS: { category: "Laptops", names: ["Vivobook 15", "Zenbook 14 OLED", "ROG Strix G16"] },
+  Lenovo: { category: "Laptops", names: ["IdeaPad Slim 5", "Yoga 7", "Legion Pro 5"] },
+  Kyocera: { category: "Accessories", names: ["ECOSYS M5526cdw", "TASKalfa 2554ci", "DuraForce Ultra"] },
+  Brother: { category: "Accessories", names: ["HL-L2460DW", "MFC-L3760CDW", "MFC-J5340DW"] },
+  Epson: { category: "Accessories", names: ["EcoTank L3250", "WorkForce Pro WF-C5390", "Expression XP-2200"] },
+  Canon: { category: "Accessories", names: ["PIXMA G3470", "imageCLASS MF465dw", "EOS R8"] },
+  Vivo: { category: "Phones", names: ["V40", "V40 Pro", "T3 Pro"] },
+  POCO: { category: "Phones", names: ["F7", "X7 Pro", "M7"] },
+  Anker: { category: "Accessories", names: ["Nano 30W Charger", "PowerCore 20000", "Soundcore Earbuds"] },
+  Oraimo: { category: "Accessories", names: ["FreePods Lite", "PowerPulse 27K", "Watch 5"] },
+  "Beats by Dre": { category: "Accessories", names: ["Studio Pro", "Fit Pro", "Solo 4"] },
+  Bose: { category: "Accessories", names: ["QuietComfort Ultra", "SoundLink Flex", "Bose Smart Ultra"] },
+  Soundcore: { category: "Accessories", names: ["Liberty 4 Pro", "Space One", "Motion 300"] },
+  "Harman Kardon": { category: "Accessories", names: ["Onyx Studio 9", "Aura Studio 4", "Enigma"] },
+  Havit: { category: "Accessories", names: ["MS963WB Mouse", "KB889L Keyboard", "Fuxi H2 Headset"] },
+  Sony: { category: "TVs", names: ["Bravia 65 4K", "WH-1000XM5", "PlayStation 5"] },
+  TCL: { category: "TVs", names: ["55-inch C745", "65-inch P735", "43-inch S5400"] },
+  Hisense: { category: "TVs", names: ["55-inch U7N", "65-inch U6N", "43-inch A6N"] },
+  JBL: { category: "Accessories", names: ["Charge 5", "Flip 6", "Tune 770NC"] },
+  Logitech: { category: "Accessories", names: ["MX Master 3S", "Brio 4K", "G Pro X Superlight"] },
+  Kingston: { category: "Accessories", names: ["NV3 1TB SSD", "Canvas Select Plus 256GB", "HyperX Cloud III"] },
+  Sandisk: { category: "Accessories", names: ["Extreme Portable SSD", "Extreme Pro 1TB", "Ultra 256GB"] },
+  Dell: { category: "Laptops", names: ["XPS 15", "Inspiron 14", "Alienware m16"] },
+  HP: { category: "Laptops", names: ["Envy 14", "Pavilion 15", "ProDesk Mini"] },
+  NVIDIA: { category: "Desktop", names: ["GeForce RTX 5090", "GeForce RTX 5080", "GeForce RTX 5070"] },
+  Intel: { category: "Desktop", names: ["Core Ultra 9", "Core Ultra 7", "Core Ultra 5"] },
+  AMD: { category: "Desktop", names: ["Ryzen 9 9950X", "Ryzen 7 9700X", "Ryzen 5 9600X"] },
+};
+
+const catalogImages = [
+  "photo-1496181133206-80ce9b88a853",
+  "photo-1517336714731-489689fd1ca8",
+  "photo-1527814050087-3793815479db",
+];
+
+export const brandCatalog: Product[] = featuredBrands.flatMap((brand, brandIndex) =>
+  brandCatalogSeeds[brand].names.map((name, index) => {
+    const category = brandCatalogSeeds[brand].category;
+    const price = category === "Laptops" ? 169900 - index * 18000 : category === "TVs" ? 114900 - index * 22000 : category === "Phones" ? 89900 - index * 16000 : 24900 - index * 5200;
+    return {
+      id: 1000 + brandIndex * 3 + index,
+      name: `${brand} ${name}`,
+      category,
+      price,
+      rating: Number((4.6 + ((brandIndex + index) % 4) * 0.1).toFixed(1)),
+      reviewCount: 34 + ((brandIndex * 7 + index * 11) % 96),
+      badge: index === 0 ? "Popular" : index === 2 ? "New" : undefined,
+      image: catalogImages[(brandIndex + index) % catalogImages.length],
+      description: `Discover the ${brand} ${name}, selected for dependable performance, thoughtful design, and everyday usability.`,
+      specs: ["Genuine brand product", "Official manufacturer warranty", "Fast local delivery", "Flexible payment options"],
+      brand,
+      featured: true,
+    };
+  }),
+);
+
+const baseProducts: Product[] = [
   {
     id: 1,
     name: "MacBook Air 13″ M3",
@@ -233,3 +347,5 @@ export const products: Product[] = [
     brand: "Samsung",
   },
 ];
+
+export const products: Product[] = [...baseProducts, ...brandCatalog];

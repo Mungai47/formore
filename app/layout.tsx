@@ -1,18 +1,21 @@
 import type { Metadata } from "next";
-import localFont from "next/font/local";
+import { Outfit, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
 
-const openSans = localFont({
-  src: "./fonts/open-sans-latin.woff2",
-  weight: "400 700",
-  style: "normal",
-  variable: "--font-open-sans",
+const outfit = Outfit({
+  subsets: ["latin"],
+  variable: "--font-outfit",
   display: "swap",
-  fallback: ["Arial", "sans-serif"],
+});
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  variable: "--font-plus-jakarta-sans",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -23,7 +26,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={cn("font-sans", openSans.variable)} data-scroll-behavior="smooth" suppressHydrationWarning>
+    <html lang="en" className={cn("font-sans", outfit.variable, plusJakartaSans.variable)} data-scroll-behavior="smooth" suppressHydrationWarning>
       <body>
         <ThemeProvider>
           <TooltipProvider>
