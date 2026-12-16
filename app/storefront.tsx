@@ -36,13 +36,13 @@ const homeShowcaseSections = [
   { category: "Accessories", eyebrow: "The finishing touches", title: "Accessories that make it yours", description: "Small upgrades, clever essentials, and everything that completes your setup.", slug: "accessories" },
 ];
 const svgBrandLogoSlugs = new Set([
-  "amd", "apple", "asus", "bose", "dell", "google", "hp", "intel", "jbl", "kyocera",
+  "amd", "apple", "asus", "bose", "dell", "google", "hisense", "hp", "intel", "jbl", "kyocera",
   "lenovo", "logitech", "nvidia", "oneplus", "oppo", "samsung", "sandisk", "sony",
   "toshiba", "vivo", "xiaomi",
 ]);
 const pngBrandLogoSlugs = new Set([
   "anker", "beats-by-dre", "brother", "canon", "epson", "harman-kardon", "havit",
-  "hisense", "infinix", "kingston", "nothing", "oraimo", "poco", "soundcore", "tecno", "tcl",
+  "infinix", "kingston", "nothing", "oraimo", "poco", "soundcore", "tecno", "tcl",
 ]);
 
 function Icon({
