@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
-import { brandSlug, categories, featuredBrands, products, type Category, type Product } from "./storefront-data";
+import { brandSlug, categories, featuredBrands, products as initialProducts, type Category, type Product } from "./storefront-data";
 import brandLogo from "../images/Logo.png";
 import { toast } from "sonner";
 import { Pause, Play } from "lucide-react";
@@ -30,14 +30,11 @@ type Panel = "cart" | "checkout" | "account" | "tracking" | null;
 type SortOrder = "featured" | "price-low" | "price-high" | "rating";
 const carouselOptions = { loop: true, align: "start" as const };
 const brandCarouselOptions = { loop: true, align: "start" as const, slidesToScroll: 1 };
-const homeShowcases = [
+const homeShowcaseSections = [
   { category: "Phones", eyebrow: "Made to keep you connected", title: "Phones for every day", description: "Find the right fit for calls, photos, work, and everything in between.", slug: "phones" },
   { category: "Laptops", eyebrow: "Ready for every kind of day", title: "Laptops for work and play", description: "Meet your next everyday essential, from focused workdays to after-hours gaming.", slug: "laptops" },
   { category: "Accessories", eyebrow: "The finishing touches", title: "Accessories that make it yours", description: "Small upgrades, clever essentials, and everything that completes your setup.", slug: "accessories" },
-].map((showcase) => ({
-  ...showcase,
-  products: products.filter((product) => product.category === showcase.category).slice(0, 8),
-}));
+];
 const svgBrandLogoSlugs = new Set([
   "amd", "apple", "asus", "bose", "dell", "google", "hp", "intel", "jbl", "kyocera",
   "lenovo", "logitech", "nvidia", "oneplus", "oppo", "samsung", "sandisk", "sony",
@@ -84,6 +81,21 @@ function formatPrice(price: number) {
   return `KSh ${price.toLocaleString("en-KE")}`;
 }
 
+function productImageUrl(image: string, options: string) {
+  try {
+    const url = /^https?:\/\//i.test(image)
+      ? new URL(image)
+      : new URL(encodeURIComponent(image), "https://images.unsplash.com/");
+    if (url.protocol !== "https:" && url.protocol !== "http:") return "";
+    if (url.hostname === "images.unsplash.com") {
+      new URLSearchParams(options).forEach((value, key) => url.searchParams.set(key, value));
+    }
+    return url.href;
+  } catch {
+    return "";
+  }
+}
+
 function ProductCard({
   product,
   onAdd,
@@ -104,8 +116,8 @@ function ProductCard({
   return (
     <Card className="product-card gap-0 border-0 bg-transparent py-0 shadow-none ring-0">
       <div className="product-image-wrap">
-        <Button type="button" variant="ghost" className="product-image" style={{ backgroundImage: `url(https://images.unsplash.com/${product.image}?auto=format&fit=crop&w=800&q=85)`, backgroundPosition: product.imagePosition ?? "center" }} onClick={() => onQuickView(product)} aria-label={`View ${product.name}`} />
-        {product.badge && <Badge variant="outline" className="product-badge">{product.badge}</Badge>}
+        <Button type="button" variant="ghost" className="product-image" style={{ backgroundImage: `url("${productImageUrl(product.image, "auto=format&fit=crop&w=800&q=85")}")`, backgroundPosition: product.imagePosition ?? "center" }} onClick={() => onQuickView(product)} aria-label={`View ${product.name}`} />
+        {(product.badge || product.inStock === false || product.stock === 0) && <Badge variant="outline" className="product-badge">{product.inStock === false || product.stock === 0 ? "Out of stock" : product.badge}</Badge>}
         <Tooltip>
           <TooltipTrigger render={<Button type="button" variant="ghost" size="icon" className={`save-button ${saved ? "is-saved" : ""}`} onClick={() => onSave(product.id)} aria-label={saved ? "Remove from saved items" : "Save item"} />}>
             <Icon name="heart" size={18} />
@@ -125,7 +137,7 @@ function ProductCard({
           {product.oldPrice && <span className="old-price">{formatPrice(product.oldPrice)}</span>}
         </div>
         <div className="product-actions">
-          <Button type="button" variant="outline" className="add-button" onClick={() => onAdd(product)}>Add to bag <Icon name="plus" size={15} /></Button>
+          <Button type="button" variant="outline" className="add-button" onClick={() => onAdd(product)} disabled={product.inStock === false || product.stock === 0}>{product.inStock === false || product.stock === 0 ? "Out of stock" : "Add to bag"} {product.inStock === false || product.stock === 0 ? null : <Icon name="plus" size={15} />}</Button>
           <Checkbox className="compare-toggle" checked={compared} onCheckedChange={() => onCompare(product.id)} aria-label={`Compare ${product.name}`} />
         </div>
       </CardContent>
@@ -135,22 +147,24 @@ function ProductCard({
 
 function ProductDetails({
   product,
+  catalog,
   onClose,
   onAdd,
   onQuickView,
 }: {
   product: Product;
+  catalog: Product[];
   onClose: () => void;
   onAdd: (product: Product) => void;
   onQuickView: (product: Product) => void;
 }) {
-  const related = products.filter((item) => item.category === product.category && item.id !== product.id).slice(0, 3);
+  const related = catalog.filter((item) => item.category === product.category && item.id !== product.id).slice(0, 3);
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="detail-modal max-w-none gap-0 rounded-none p-0" showCloseButton={false}>
         <Button type="button" variant="ghost" size="icon" className="modal-close" onClick={onClose} aria-label="Close details"><Icon name="close" /></Button>
         <div className="detail-main">
-          <div className="detail-image" style={{ backgroundImage: `url(https://images.unsplash.com/${product.image}?auto=format&fit=crop&w=1200&q=90)` }} />
+          <div className="detail-image" style={{ backgroundImage: `url("${productImageUrl(product.image, "auto=format&fit=crop&w=1200&q=90")}")` }} />
           <div className="detail-copy">
             <span className="eyebrow">{product.category} / {product.brand}</span>
             <DialogTitle>{product.name}</DialogTitle>
@@ -158,7 +172,7 @@ function ProductDetails({
             <p className="detail-price">{formatPrice(product.price)} {product.oldPrice && <del>{formatPrice(product.oldPrice)}</del>}</p>
             <p className="detail-description">{product.description}</p>
             <ul className="spec-list">{product.specs.map((spec) => <li key={spec}><Icon name="check" size={16} />{spec}</li>)}</ul>
-            <Button type="button" className="button button-primary detail-add" onClick={() => onAdd(product)}>Add to bag <Icon name="bag" size={18} /></Button>
+            <Button type="button" className="button button-primary detail-add" onClick={() => onAdd(product)} disabled={product.stock === 0}>{product.stock === 0 ? "Out of stock" : "Add to bag"} <Icon name="bag" size={18} /></Button>
             <p className="delivery-note"><Icon name="truck" size={17} /> Free delivery on orders over KSh 10,000</p>
           </div>
         </div>
@@ -166,7 +180,7 @@ function ProductDetails({
           <div><span className="eyebrow">Real people, real opinions</span><h3>Loved by our customers</h3></div>
           <div className="review-quote"><span className="stars">★★★★★</span><p>“A great upgrade. Everything arrived quickly and the team helped me choose exactly what I needed.”</p><span>— Wanjiku M. · Verified buyer</span></div>
         </div>
-        {related.length > 0 && <div className="related-row"><h3>You might also like</h3><div>{related.map((item) => <Button type="button" variant="ghost" key={item.id} className="related-product" onClick={() => onQuickView(item)}><span style={{ backgroundImage: `url(https://images.unsplash.com/${item.image}?auto=format&fit=crop&w=320&q=70)` }} /><b>{item.name}</b><small>{formatPrice(item.price)}</small></Button>)}</div></div>}
+        {related.length > 0 && <div className="related-row"><h3>You might also like</h3><div>{related.map((item) => <Button type="button" variant="ghost" key={item.id} className="related-product" onClick={() => onQuickView(item)}><span style={{ backgroundImage: `url("${productImageUrl(item.image, "auto=format&fit=crop&w=320&q=70")}")` }} /><b>{item.name}</b><small>{formatPrice(item.price)}</small></Button>)}</div></div>}
       </DialogContent>
     </Dialog>
   );
@@ -180,7 +194,7 @@ function ComparisonModal({ items, onClose, onRemove, onAdd }: { items: Product[]
         <span className="eyebrow">Side by side</span><DialogTitle>Compare products</DialogTitle>
         <div className="compare-table" style={{ gridTemplateColumns: `120px repeat(${items.length}, minmax(125px, 1fr))` }}>
           <div className="compare-label">Product</div>
-          {items.map((item) => <div className="compare-product-head" key={item.id}><span className="compare-photo" style={{ backgroundImage: `url(https://images.unsplash.com/${item.image}?auto=format&fit=crop&w=500&q=75)` }} /><b>{item.name}</b><Button type="button" variant="link" size="sm" onClick={() => onRemove(item.id)}>Remove</Button></div>)}
+          {items.map((item) => <div className="compare-product-head" key={item.id}><span className="compare-photo" style={{ backgroundImage: `url("${productImageUrl(item.image, "auto=format&fit=crop&w=500&q=75")}")` }} /><b>{item.name}</b><Button type="button" variant="link" size="sm" onClick={() => onRemove(item.id)}>Remove</Button></div>)}
           <div className="compare-label">Price</div>{items.map((item) => <div key={item.id} className="compare-value"><b>{formatPrice(item.price)}</b></div>)}
           <div className="compare-label">Rating</div>{items.map((item) => <div key={item.id} className="compare-value"><span className="stars">★★★★★</span> {item.rating} ({item.reviewCount})</div>)}
           <div className="compare-label">Category</div>{items.map((item) => <div key={item.id} className="compare-value">{item.category}</div>)}
@@ -196,6 +210,7 @@ function ComparisonModal({ items, onClose, onRemove, onAdd }: { items: Product[]
 function Drawer({
   panel,
   onClose,
+  catalog,
   cart,
   onQuantity,
   onCheckout,
@@ -205,6 +220,7 @@ function Drawer({
 }: {
   panel: Panel;
   onClose: () => void;
+  catalog: Product[];
   cart: Record<number, number>;
   onQuantity: (id: number, amount: number) => void;
   onCheckout: () => void;
@@ -215,7 +231,7 @@ function Drawer({
   const [accountMessage, setAccountMessage] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("card");
   const [trackingFound, setTrackingFound] = useState(false);
-  const cartItems = products.filter((product) => cart[product.id]);
+  const cartItems = catalog.filter((product) => cart[product.id]);
   const total = cartItems.reduce((sum, product) => sum + product.price * cart[product.id], 0);
   const titles = { cart: "Your bag", checkout: "Checkout", account: "Welcome back", tracking: "Track your order" };
   return (
@@ -227,7 +243,7 @@ function Drawer({
         </SheetHeader>
         {panel === "cart" && <div className="cart-content">
           {cartItems.length === 0 ? <div className="empty-cart"><span className="empty-cart-icon"><Icon name="bag" size={28} /></span><h3>Your bag is taking a breather</h3><p>Find something brilliant for your setup.</p><Button type="button" className="button button-primary" onClick={onClose}>Explore products</Button></div> : <>
-            <div className="cart-items">{cartItems.map((item) => <div className="cart-item" key={item.id}><div className="cart-item-image" style={{ backgroundImage: `url(https://images.unsplash.com/${item.image}?auto=format&fit=crop&w=280&q=70)` }} /><div className="cart-item-info"><b>{item.name}</b><span>{formatPrice(item.price)}</span><div className="quantity"><Button type="button" variant="ghost" size="icon-xs" aria-label="Decrease quantity" onClick={() => onQuantity(item.id, -1)}><Icon name="minus" size={13} /></Button><span>{cart[item.id]}</span><Button type="button" variant="ghost" size="icon-xs" aria-label="Increase quantity" onClick={() => onQuantity(item.id, 1)}><Icon name="plus" size={13} /></Button></div></div><Button type="button" variant="ghost" size="icon-xs" className="remove-item" onClick={() => onQuantity(item.id, -cart[item.id])} aria-label={`Remove ${item.name}`}><Icon name="close" size={15} /></Button></div>)}</div>
+            <div className="cart-items">{cartItems.map((item) => <div className="cart-item" key={item.id}><div className="cart-item-image" style={{ backgroundImage: `url("${productImageUrl(item.image, "auto=format&fit=crop&w=280&q=70")}")` }} /><div className="cart-item-info"><b>{item.name}</b><span>{formatPrice(item.price)}</span><div className="quantity"><Button type="button" variant="ghost" size="icon-xs" aria-label="Decrease quantity" onClick={() => onQuantity(item.id, -1)}><Icon name="minus" size={13} /></Button><span>{cart[item.id]}</span><Button type="button" variant="ghost" size="icon-xs" aria-label="Increase quantity" onClick={() => onQuantity(item.id, 1)}><Icon name="plus" size={13} /></Button></div></div><Button type="button" variant="ghost" size="icon-xs" className="remove-item" onClick={() => onQuantity(item.id, -cart[item.id])} aria-label={`Remove ${item.name}`}><Icon name="close" size={15} /></Button></div>)}</div>
             <div className="cart-summary"><Separator /><div><span>Subtotal</span><b>{formatPrice(total)}</b></div><p>Delivery and taxes calculated at checkout.</p><Button type="button" className="button button-primary full-button" onClick={onCheckout}>Continue to checkout <Icon name="arrow" size={17} /></Button><Button type="button" variant="link" className="text-button" onClick={onClose}>Keep browsing</Button></div>
           </>}
         </div>}
@@ -327,7 +343,7 @@ function ProductCarousel({
                 role="img"
                 aria-label={product.name}
                 style={{
-                  backgroundImage: `url(https://images.unsplash.com/${product.image}?auto=format&fit=crop&w=1400&q=85)`,
+                  backgroundImage: `url("${productImageUrl(product.image, "auto=format&fit=crop&w=1400&q=85")}")`,
                   backgroundPosition: product.imagePosition ?? "center",
                 }}
               />
@@ -462,9 +478,12 @@ function FeaturedBrands() {
 }
 
 export default function Storefront({ category, brand }: { category?: Category; brand?: string }) {
+  const [catalog, setCatalog] = useState<Product[]>(initialProducts);
+  const [catalogUnavailable, setCatalogUnavailable] = useState(false);
   const [query, setQuery] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [brandFilter, setBrandFilter] = useState(brand ?? "All brands");
+  const [brandFilterState, setBrandFilterState] = useState({ pageBrand: brand, value: brand ?? "All brands" });
+  const brandFilter = brandFilterState.pageBrand === brand ? brandFilterState.value : brand ?? "All brands";
   const [priceLimit, setPriceLimit] = useState(300000);
   const [sortOrder, setSortOrder] = useState<SortOrder>("featured");
   const [cart, setCart] = useState<Record<number, number>>({});
@@ -478,20 +497,36 @@ export default function Storefront({ category, brand }: { category?: Category; b
   const listRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
+    const controller = new AbortController();
+    void fetch("/api/products", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`Catalog request failed with status ${response.status}`);
+        const data: unknown = await response.json();
+        if (!Array.isArray(data)) throw new Error("The catalog response is invalid.");
+        setCatalog(data as Product[]);
+        setCatalogUnavailable(false);
+      })
+      .catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        console.error("Could not load the live product catalog.", error);
+        setCatalogUnavailable(true);
+      });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
     if (panel || selectedProduct || showCompare) toast.dismiss();
   }, [panel, selectedProduct, showCompare]);
 
-  useEffect(() => {
-    setBrandFilter(brand ?? "All brands");
-  }, [brand]);
+  const updateBrandFilter = (value: string) => setBrandFilterState({ pageBrand: brand, value });
 
-  const brandOptions = useMemo(() => Array.from(new Set(products.filter((item) => !category || item.category === category).map((item) => item.brand))).sort(), [category]);
+  const brandOptions = useMemo(() => Array.from(new Set(catalog.filter((item) => !category || item.category === category).map((item) => item.brand))).sort(), [catalog, category]);
   const heroProducts = useMemo(
-    () => brand ? products.filter((item) => item.brand === brand) : category ? products.filter((item) => item.category === category) : products.filter((item) => item.featured).slice(0, 6),
-    [brand, category],
+    () => brand ? catalog.filter((item) => item.brand === brand) : category ? catalog.filter((item) => item.category === category) : catalog.filter((item) => item.featured).slice(0, 6),
+    [brand, catalog, category],
   );
   const visibleProducts = useMemo(() => {
-    const filtered = products.filter((item) => {
+    const filtered = catalog.filter((item) => {
       const matchesCategory = !category || item.category === category;
       const matchesPageBrand = !brand || item.brand === brand;
       const matchesSearch = `${item.name} ${item.category} ${item.brand} ${item.description}`.toLowerCase().includes(query.trim().toLowerCase());
@@ -501,9 +536,17 @@ export default function Storefront({ category, brand }: { category?: Category; b
     const sorted = filtered.sort((a, b) => sortOrder === "price-low" ? a.price - b.price : sortOrder === "price-high" ? b.price - a.price : sortOrder === "rating" ? b.rating - a.rating : Number(b.featured) - Number(a.featured));
     const defaultHomeListing = !category && !brand && !query.trim() && brandFilter === "All brands" && priceLimit === 300000;
     return defaultHomeListing ? sorted.slice(0, 4) : sorted;
-  }, [brand, brandFilter, category, priceLimit, query, sortOrder]);
+  }, [brand, brandFilter, catalog, category, priceLimit, query, sortOrder]);
 
   const addToCart = (product: Product) => {
+    if (product.inStock === false || product.stock === 0) {
+      toast.error(`${product.name} is currently out of stock`);
+      return;
+    }
+    if (product.stock !== undefined && (cart[product.id] ?? 0) >= product.stock) {
+      toast.info(`Only ${product.stock} ${product.stock === 1 ? "unit is" : "units are"} available`);
+      return;
+    }
     setCart((current) => ({ ...current, [product.id]: (current[product.id] ?? 0) + 1 }));
     toast.success(`${product.name} added to your bag`, {
       action: { label: "View bag", onClick: () => setPanel("cart") },
@@ -540,9 +583,13 @@ export default function Storefront({ category, brand }: { category?: Category; b
   };
 
   const focusProducts = () => listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  const compareProducts = products.filter((item) => compared.includes(item.id));
+  const compareProducts = catalog.filter((item) => compared.includes(item.id));
   const cartCount = Object.values(cart).reduce((sum, quantity) => sum + quantity, 0);
   const categoryDetails = categories.find((item) => item.name === category);
+  const homeShowcases = homeShowcaseSections.map((showcase) => ({
+    ...showcase,
+    products: catalog.filter((product) => product.category === showcase.category).slice(0, 8),
+  }));
 
   return (
     <>
@@ -587,6 +634,7 @@ export default function Storefront({ category, brand }: { category?: Category; b
       </header>
 
       <main className={category ? undefined : "home-main"}>
+        {catalogUnavailable && <div className="catalog-status" role="status">Live stock is unavailable. Showing the preview catalog until PostgreSQL is configured.</div>}
         {!category && !brand && <section className="hero hero-fullbleed">
           <div className="hero-copy">
             <span className="eyebrow"><span className="eyebrow-dot" /> Your next favourite thing</span>
@@ -663,12 +711,12 @@ export default function Storefront({ category, brand }: { category?: Category; b
           <div className="collection-toolbar">
             <span>{visibleProducts.length} {visibleProducts.length === 1 ? "find" : "finds"} to explore</span>
             <div className="toolbar-controls">
-              <div className="toolbar-control"><Label htmlFor="brand-filter">Brand</Label><Select value={brandFilter} onValueChange={(value) => setBrandFilter(value ?? "All brands")}><SelectTrigger id="brand-filter" size="sm" aria-label="Filter by brand"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="All brands">All brands</SelectItem>{brandOptions.map((brand) => <SelectItem key={brand} value={brand}>{brand}</SelectItem>)}</SelectContent></Select></div>
+              <div className="toolbar-control"><Label htmlFor="brand-filter">Brand</Label><Select value={brandFilter} onValueChange={(value) => updateBrandFilter(value ?? "All brands")}><SelectTrigger id="brand-filter" size="sm" aria-label="Filter by brand"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="All brands">All brands</SelectItem>{brandOptions.map((brand) => <SelectItem key={brand} value={brand}>{brand}</SelectItem>)}</SelectContent></Select></div>
               <div className="toolbar-control"><Label htmlFor="sort-products">Sort by</Label><Select value={sortOrder} onValueChange={(value) => { if (value) setSortOrder(value as SortOrder); }}><SelectTrigger id="sort-products" size="sm" aria-label="Sort products"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="featured">Featured</SelectItem><SelectItem value="price-low">Price: low to high</SelectItem><SelectItem value="price-high">Price: high to low</SelectItem><SelectItem value="rating">Top rated</SelectItem></SelectContent></Select></div>
             </div>
           </div>
-          {filtersOpen && <div className="advanced-filters"><div><b>Price range</b><span>Up to {formatPrice(priceLimit)}</span><Slider min={5000} max={300000} step={5000} value={[priceLimit]} onValueChange={(value) => setPriceLimit(typeof value === "number" ? value : value[0] ?? 5000)} aria-label="Maximum price" /></div><Button type="button" variant="link" onClick={() => { setBrandFilter("All brands"); setPriceLimit(300000); setSortOrder("featured"); }}>Clear all filters</Button></div>}
-          {visibleProducts.length > 0 ? <div className="product-grid">{visibleProducts.map((product) => <ProductCard key={product.id} product={product} onAdd={addToCart} onQuickView={setSelectedProduct} compared={compared.includes(product.id)} onCompare={toggleCompare} saved={saved.includes(product.id)} onSave={(id) => setSaved((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id])} />)}</div> : <div className="no-results"><span className="empty-cart-icon"><Icon name="search" size={25} /></span><h3>No products found just yet</h3><p>Try a different search or clear your filters.</p><Button type="button" variant="outline" className="button button-outline" onClick={() => { setQuery(""); setBrandFilter("All brands"); setPriceLimit(300000); }}>Clear search & filters</Button></div>}
+          {filtersOpen && <div className="advanced-filters"><div><b>Price range</b><span>Up to {formatPrice(priceLimit)}</span><Slider min={5000} max={300000} step={5000} value={[priceLimit]} onValueChange={(value) => setPriceLimit(typeof value === "number" ? value : value[0] ?? 5000)} aria-label="Maximum price" /></div><Button type="button" variant="link" onClick={() => { updateBrandFilter("All brands"); setPriceLimit(300000); setSortOrder("featured"); }}>Clear all filters</Button></div>}
+          {visibleProducts.length > 0 ? <div className="product-grid">{visibleProducts.map((product) => <ProductCard key={product.id} product={product} onAdd={addToCart} onQuickView={setSelectedProduct} compared={compared.includes(product.id)} onCompare={toggleCompare} saved={saved.includes(product.id)} onSave={(id) => setSaved((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id])} />)}</div> : <div className="no-results"><span className="empty-cart-icon"><Icon name="search" size={25} /></span><h3>No products found just yet</h3><p>Try a different search or clear your filters.</p><Button type="button" variant="outline" className="button button-outline" onClick={() => { setQuery(""); updateBrandFilter("All brands"); setPriceLimit(300000); }}>Clear search & filters</Button></div>}
           <div className="collection-footnote"><span>Good things take time to pick.</span><Link href="/category/accessories">Keep exploring <Icon name="arrow" size={15} /></Link></div>
         </section>
 
@@ -693,9 +741,9 @@ export default function Storefront({ category, brand }: { category?: Category; b
 
       {compared.length > 0 && <div className="compare-tray"><span><Icon name="compare" size={18} /> <b>{compared.length} selected</b> to compare</span><div>{compareProducts.slice(0, 3).map((item) => <span key={item.id} className="tray-product">{item.name}<Button type="button" variant="ghost" size="icon-xs" onClick={() => toggleCompare(item.id)} aria-label={`Remove ${item.name} from comparison`}>×</Button></span>)}{compareProducts.length > 3 && <span>+{compareProducts.length - 3} more</span>}</div><Button type="button" className="button button-primary" disabled={compared.length < 2} onClick={() => setShowCompare(true)}>Compare now <Icon name="arrow" size={16} /></Button><Button type="button" variant="link" className="tray-clear" onClick={() => setCompared([])}>Clear</Button></div>}
 
-      {selectedProduct && <ProductDetails product={selectedProduct} onClose={() => setSelectedProduct(null)} onAdd={addToCart} onQuickView={setSelectedProduct} />}
+      {selectedProduct && <ProductDetails product={selectedProduct} catalog={catalog} onClose={() => setSelectedProduct(null)} onAdd={addToCart} onQuickView={setSelectedProduct} />}
       {showCompare && <ComparisonModal items={compareProducts} onClose={() => setShowCompare(false)} onRemove={toggleCompare} onAdd={addToCart} />}
-      <Drawer panel={panel} onClose={() => setPanel(null)} cart={cart} onQuantity={changeQuantity} onCheckout={handleCheckout} onPlaceOrder={placeOrder} orderPlaced={orderPlaced} onOpenTracking={() => setPanel("tracking")} />
+      <Drawer panel={panel} onClose={() => setPanel(null)} catalog={catalog} cart={cart} onQuantity={changeQuantity} onCheckout={handleCheckout} onPlaceOrder={placeOrder} orderPlaced={orderPlaced} onOpenTracking={() => setPanel("tracking")} />
     </>
   );
 }

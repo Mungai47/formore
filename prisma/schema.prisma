@@ -1,0 +1,39 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Product {
+  id            Int      @id @default(autoincrement())
+  name          String
+  category      String
+  price         Int
+  oldPrice      Int?     @map("old_price")
+  rating        Decimal  @default(0) @db.Decimal(2, 1)
+  reviewCount   Int      @default(0) @map("review_count")
+  badge         String?
+  image         String
+  imagePosition String?  @map("image_position")
+  description   String   @default("")
+  specs         Json     @default("[]") @db.JsonB
+  brand         String
+  featured      Boolean  @default(false)
+  stock         Int      @default(0)
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([active, category], map: "products_active_category_idx")
+  @@map("products")
+}
+
+model AdminSession {
+  tokenHash String   @id @map("token_hash")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+
+  @@map("admin_sessions")
+}

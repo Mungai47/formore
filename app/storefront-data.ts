@@ -20,6 +20,9 @@ export type Product = {
   specs: string[];
   brand: string;
   featured?: boolean;
+  stock?: number;
+  active?: boolean;
+  inStock?: boolean;
 };
 
 export const categories: { name: Category; slug: string; icon: string; note: string }[] = [
