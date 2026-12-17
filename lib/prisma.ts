@@ -8,9 +8,9 @@ const globalForPrisma = globalThis as typeof globalThis & {
 };
 
 function createPrismaClient() {
-  const connectionString = process.env.DATABASE_URL;
+  const connectionString = process.env.DATABASE_URL ?? process.env.DIRECT_URL;
   if (!connectionString) {
-    throw new Error("DATABASE_URL is not configured. Set it in .env before starting the app.");
+    throw new Error("DATABASE_URL is not configured. Set DATABASE_URL (or DIRECT_URL) before starting the app.");
   }
 
   return new PrismaClient({
