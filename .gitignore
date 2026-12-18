@@ -43,5 +43,3 @@ next-env.d.ts
 
 # generated Prisma Client
 /generated/prisma/
-.prisma-composer/
-.alchemy/
