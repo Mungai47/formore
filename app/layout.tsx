@@ -24,7 +24,7 @@ export const metadata: Metadata = {
     "Discover desktops, laptops, phones, TVs and accessories, thoughtfully picked for the way you work, play and make things happen.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={cn("font-sans", outfit.variable, plusJakartaSans.variable)} data-scroll-behavior="smooth" suppressHydrationWarning>
       <body>

@@ -2,7 +2,10 @@ import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { setProductActive, updateProduct } from "@/lib/database";
 import { parseProductInput } from "@/lib/product-validation";
 
-export async function PATCH(request: Request, context: RouteContext<"/api/admin/products/[id]">) {
+export async function PATCH(
+  request: Request,
+  context: { params: Promise<{ id: string }> },
+) {
   try {
     if (!await isAdminAuthenticated()) {
       return Response.json({ error: "Authentication required." }, { status: 401 });
