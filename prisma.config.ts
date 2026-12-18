@@ -1,15 +1,19 @@
 import "dotenv/config";
-import { defineConfig } from "prisma/config";
+import { defineConfig as composer } from "@prisma/composer/config";
+import { nextjsBuild } from "@prisma/composer/nextjs/control";
+import { defineConfig as orm, prisma7Schema } from "@prisma/orm-postgres/config";
+import { prismaCloud, prismaState } from "@prisma/composer-prisma-cloud/control";
+import { definePrismaConfig } from "prisma/config";
 
-const connectionUrl = process.env.DIRECT_URL?.trim() || process.env.DATABASE_URL?.trim();
-
-if (!connectionUrl) {
-  throw new Error("DATABASE_URL is not configured. Set DATABASE_URL (or DIRECT_URL) before running Prisma.");
-}
-
-export default defineConfig({
-  schema: "prisma/schema.prisma",
-  datasource: {
-    url: connectionUrl,
-  },
+export default definePrismaConfig({
+  orm: orm({
+    contract: prisma7Schema("prisma/schema.prisma"),
+    output: "src/prisma",
+    db: { connection: process.env["DATABASE_URL"] },
+  }),
+  composer: composer({
+    entry: "./module.mjs",
+    extensions: [prismaCloud(), nextjsBuild()],
+    state: prismaState(),
+  }),
 });
