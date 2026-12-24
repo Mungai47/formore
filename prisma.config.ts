@@ -1,12 +1,19 @@
 import { defineConfig as composer } from "@prisma/composer/config";
 import { nextjsBuild } from "@prisma/composer/nextjs/control";
-import { defineConfig as orm, prisma7Schema } from "@prisma/orm-postgres/config";
+import {
+  defineConfig as orm,
+  postgres17,
+  postgresDriver,
+  prisma7Schema,
+} from "@prisma/orm-postgres/config";
 import { prismaCloud, prismaState } from "@prisma/composer-prisma-cloud/control";
 import { definePrismaConfig } from "prisma/config";
 
 export default definePrismaConfig({
   orm: orm({
-    contract: prisma7Schema("prisma/schema.prisma"),
+    contract: prisma7Schema("prisma/schema.prisma", {
+      requiredCapabilities: [...postgres17, ...postgresDriver],
+    }),
     output: "src/prisma",
   }),
   composer: composer({
