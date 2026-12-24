@@ -1,7 +1,7 @@
 import "server-only";
 
-import type { Product as DatabaseProduct } from "../generated/prisma/client";
-import { prisma } from "./prisma";
+import type { Models } from "../src/prisma/contract";
+import { getDb } from "./prisma";
 import { products as seedProducts } from "../app/storefront-data";
 import type { Category, Product } from "../app/storefront-data";
 
@@ -10,6 +10,8 @@ export type ManagedProduct = Product & {
   active: boolean;
 };
 
+type DatabaseProduct = Models.public_Product;
+
 declare global {
   var foremoreDatabaseSetup: Promise<void> | undefined;
 }
@@ -17,15 +19,19 @@ declare global {
 async function ensureSeedProducts() {
   if (!globalThis.foremoreDatabaseSetup) {
     globalThis.foremoreDatabaseSetup = (async () => {
-      if (await prisma.product.count() === 0) {
-        await prisma.product.createMany({
-          data: seedProducts.map((product) => ({
+      const db = getDb();
+      const { total } = await db.orm.public.Product.aggregate((aggregate) => ({
+        total: aggregate.count(),
+      }));
+      if (total === 0) {
+        await db.orm.public.Product.createAll(
+          seedProducts.map((product) => ({
             id: product.id,
             name: product.name,
             category: product.category,
             price: product.price,
             oldPrice: product.oldPrice ?? null,
-            rating: product.rating,
+            rating: String(product.rating),
             reviewCount: product.reviewCount,
             badge: product.badge ?? null,
             image: product.image,
@@ -37,15 +43,17 @@ async function ensureSeedProducts() {
             stock: 0,
             active: true,
           })),
-          skipDuplicates: true,
-        });
-        await prisma.$executeRaw`
-          SELECT setval(
-            pg_get_serial_sequence('products', 'id'),
-            COALESCE((SELECT MAX(id) FROM products), 1),
-            EXISTS (SELECT 1 FROM products)
-          )
-        `;
+          { onConflict: "skip" },
+        );
+        await db.execute(
+          db.raw.sql`
+            SELECT setval(
+              pg_get_serial_sequence('products', 'id'),
+              COALESCE((SELECT MAX(id) FROM products), 1),
+              EXISTS (SELECT 1 FROM products)
+            )
+          `.affectedCount().build(),
+        );
       }
     })().catch((error: unknown) => {
       globalThis.foremoreDatabaseSetup = undefined;
@@ -93,10 +101,13 @@ function toManagedProduct(row: DatabaseProduct): ManagedProduct {
 
 export async function listProducts(includeInactive = false) {
   await ensureSeedProducts();
-  const products = await prisma.product.findMany({
-    where: includeInactive ? undefined : { active: true },
-    orderBy: { id: "asc" },
-  });
+  const db = getDb();
+  const products = includeInactive
+    ? await db.orm.public.Product.orderBy((product) => product.id.asc()).all()
+    : await db.orm.public.Product
+        .where((product) => product.active.eq(true))
+        .orderBy((product) => product.id.asc())
+        .all();
   return products.map(toManagedProduct);
 }
 
@@ -123,7 +134,7 @@ function toProductData(product: ProductInput) {
     category: product.category,
     price: product.price,
     oldPrice: product.oldPrice,
-    rating: product.rating,
+    rating: String(product.rating),
     reviewCount: product.reviewCount,
     badge: product.badge,
     image: product.image,
@@ -138,24 +149,30 @@ function toProductData(product: ProductInput) {
 
 export async function createProduct(product: ProductInput) {
   await ensureSeedProducts();
-  const created = await prisma.product.create({ data: toProductData(product) });
+  const created = await getDb().orm.public.Product.create(toProductData(product));
   return toManagedProduct(created);
 }
 
 export async function updateProduct(id: number, product: ProductInput) {
   await ensureSeedProducts();
-  const updated = await prisma.product.updateMany({ where: { id }, data: toProductData(product) });
-  if (updated.count === 0) return null;
+  const updatedCount = await getDb().orm.public.Product
+    .where({ id })
+    .updateAndCount(toProductData(product));
+  if (updatedCount === 0) return null;
 
-  const productRecord = await prisma.product.findUniqueOrThrow({ where: { id } });
+  const productRecord = await getDb().orm.public.Product.first({ id });
+  if (!productRecord) return null;
   return toManagedProduct(productRecord);
 }
 
 export async function setProductActive(id: number, active: boolean) {
   await ensureSeedProducts();
-  const updated = await prisma.product.updateMany({ where: { id }, data: { active } });
-  if (updated.count === 0) return null;
+  const updatedCount = await getDb().orm.public.Product
+    .where({ id })
+    .updateAndCount({ active });
+  if (updatedCount === 0) return null;
 
-  const productRecord = await prisma.product.findUniqueOrThrow({ where: { id } });
+  const productRecord = await getDb().orm.public.Product.first({ id });
+  if (!productRecord) return null;
   return toManagedProduct(productRecord);
 }

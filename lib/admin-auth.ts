@@ -2,7 +2,7 @@ import "server-only";
 
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
-import { prisma } from "./prisma";
+import service from "../service.mts";
 
 const SESSION_COOKIE = "foremore-admin-session";
 const SESSION_DURATION_SECONDS = 8 * 60 * 60;
@@ -17,25 +17,31 @@ function safeEqual(left: string, right: string) {
   return timingSafeEqual(leftHash, rightHash);
 }
 
+function adminCredentials() {
+  const input = service.input();
+  return {
+    username: input.adminUsername,
+    password: input.adminPassword?.expose(),
+  };
+}
+
 export function adminCredentialsConfigured() {
-  const username = process.env.ADMIN_USERNAME ?? (process.env.NODE_ENV === "development" ? "Admin" : "");
-  const password = process.env.ADMIN_PASSWORD ?? (process.env.NODE_ENV === "development" ? "Admin" : "");
-  const strongProductionPassword = password.length >= 12
+  const { username, password } = adminCredentials();
+  const strongProductionPassword = password !== undefined
+    && password.length >= 12
     && /[a-z]/.test(password)
     && /[A-Z]/.test(password)
     && /\d/.test(password)
     && /[^A-Za-z0-9]/.test(password);
-  const validProductionPassword = process.env.NODE_ENV !== "production"
-    || (password !== "Admin" && strongProductionPassword);
+  const validProductionPassword = process.env.NODE_ENV !== "production" || strongProductionPassword;
   return Boolean(username && password && validProductionPassword);
 }
 
 export function verifyAdminCredentials(username: string, password: string) {
   if (!adminCredentialsConfigured()) return false;
-  const configuredUsername = process.env.ADMIN_USERNAME ?? "Admin";
-  const configuredPassword = process.env.ADMIN_PASSWORD ?? "Admin";
-  const usernameMatches = safeEqual(username, configuredUsername);
-  const passwordMatches = safeEqual(password, configuredPassword);
+  const configured = adminCredentials();
+  const usernameMatches = safeEqual(username, configured.username!);
+  const passwordMatches = safeEqual(password, configured.password!);
   return usernameMatches && passwordMatches;
 }
 
@@ -43,8 +49,11 @@ export async function createAdminSession() {
   const token = randomBytes(32).toString("base64url");
   const tokenHash = hashToken(token);
   const expiresAt = new Date(Date.now() + SESSION_DURATION_SECONDS * 1000);
-  await prisma.adminSession.deleteMany({ where: { expiresAt: { lte: new Date() } } });
-  await prisma.adminSession.create({ data: { tokenHash, expiresAt } });
+  const db = service.load().db.client;
+  await db.orm.public.AdminSession
+    .where((session) => session.expiresAt.lte(new Date()))
+    .deleteAndCount();
+  await db.orm.public.AdminSession.create({ tokenHash, expiresAt });
 
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE, token, {
@@ -60,10 +69,10 @@ export async function isAdminAuthenticated() {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return false;
 
-  const session = await prisma.adminSession.findFirst({
-    where: { tokenHash: hashToken(token), expiresAt: { gt: new Date() } },
-    select: { tokenHash: true },
-  });
+  const session = await service.load().db.client.orm.public.AdminSession
+    .where((s) => s.tokenHash.eq(hashToken(token)))
+    .where((s) => s.expiresAt.gt(new Date()))
+    .first();
   return Boolean(session);
 }
 
@@ -78,6 +87,8 @@ export async function destroyAdminSession() {
     maxAge: 0,
   });
   if (token) {
-    await prisma.adminSession.deleteMany({ where: { tokenHash: hashToken(token) } });
+    await service.load().db.client.orm.public.AdminSession
+      .where((session) => session.tokenHash.eq(hashToken(token)))
+      .deleteAndCount();
   }
 }
